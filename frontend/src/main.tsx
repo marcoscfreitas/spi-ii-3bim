@@ -10,6 +10,7 @@ import {
 import './index.css'
 
 const PAGE_SIZE = 10
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '') ?? ''
 
 interface ApiResponse {
   sucesso: boolean
@@ -111,7 +112,7 @@ async function buscarServidores(page: number, values?: SearchFormValues) {
   let response: Response
 
   try {
-    response = await fetch(`/api/servidores?${searchParams}`)
+    response = await fetch(`${API_BASE_URL}/api/servidores?${searchParams}`)
   } catch {
     throw new Error('Não foi possível conectar ao serviço de dados.')
   }

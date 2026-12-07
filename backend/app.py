@@ -11,6 +11,11 @@ from database import get_connection
 
 app = Flask(__name__)
 search_slots = BoundedSemaphore(int(os.getenv("API_MAX_CONCURRENT_REQUESTS", "2")))
+app.config["CORS_ALLOWED_ORIGINS"] = tuple(
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+)
 
 ALLOWED_PARAMETERS = {
     "nome",
@@ -59,6 +64,18 @@ SQL_INJECTION_PATTERN = re.compile(
     r"\bpg_sleep\s*\(|\b(?:or|and)\b\s+['\"\d].*=",
     re.IGNORECASE,
 )
+
+
+@app.after_request
+def add_cors_headers(response):
+    origin = request.headers.get("Origin")
+    if origin and origin.rstrip("/") in app.config["CORS_ALLOWED_ORIGINS"]:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Methods"] = "GET, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        response.vary.add("Origin")
+
+    return response
 
 
 @app.get("/health")

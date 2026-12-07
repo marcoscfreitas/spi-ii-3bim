@@ -32,6 +32,41 @@ class SearchEndpointsTestCase(unittest.TestCase):
             },
         )
 
+    def test_cors_allows_configured_frontend_origin(self):
+        with patch.dict(app.config, {"CORS_ALLOWED_ORIGINS": ("https://app.example",)}):
+            response = self.client.get(
+                "/health", headers={"Origin": "https://app.example"}
+            )
+
+        self.assertEqual(
+            response.headers["Access-Control-Allow-Origin"], "https://app.example"
+        )
+        self.assertIn("Origin", response.vary)
+
+    def test_cors_does_not_allow_unconfigured_origin(self):
+        with patch.dict(app.config, {"CORS_ALLOWED_ORIGINS": ("https://app.example",)}):
+            response = self.client.get(
+                "/health", headers={"Origin": "https://other.example"}
+            )
+
+        self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+
+    def test_cors_preflight_allows_get_from_configured_origin(self):
+        with patch.dict(app.config, {"CORS_ALLOWED_ORIGINS": ("https://app.example",)}):
+            response = self.client.options(
+                "/api/servidores",
+                headers={
+                    "Origin": "https://app.example",
+                    "Access-Control-Request-Method": "GET",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.headers["Access-Control-Allow-Origin"], "https://app.example"
+        )
+        self.assertIn("GET", response.headers["Access-Control-Allow-Methods"])
+
     @patch("app.get_connection")
     def test_exact_search_returns_serialized_result(self, mock_get_connection):
         cursor = self.database_cursor(mock_get_connection)
