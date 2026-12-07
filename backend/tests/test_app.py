@@ -167,6 +167,48 @@ class SearchEndpointsTestCase(unittest.TestCase):
         )
 
     @patch("app.get_connection")
+    def test_wildcard_similar_search_sends_preserved_pattern_to_ilike(
+        self, mock_get_connection
+    ):
+        cursor = self.database_cursor(mock_get_connection)
+        cursor.fetchone.return_value = (3,)
+        cursor.fetchall.return_value = [
+            (5, "Ana Maria Silva", "Analista", "RS", "Ministerio da Gestao"),
+            (6, "Ana Silva", "Tecnico", "SP", "Ministerio da Fazenda"),
+        ]
+
+        response = self.client.get(
+            "/api/servidores",
+            query_string={
+                "similar": "%ANA%SILVA%",
+                "limit": "10",
+                "page": "1",
+                "page_size": "2",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertEqual(body["mensagem"], "multiplos registros encontrados")
+        self.assertEqual(
+            body["paginacao"],
+            {
+                "pagina": 1,
+                "tamanho_pagina": 2,
+                "total_registros": 3,
+                "total_paginas": 2,
+            },
+        )
+        self.assertEqual(cursor.execute.call_count, 2)
+        count_query, count_values = cursor.execute.call_args_list[0].args
+        select_query, select_values = cursor.execute.call_args_list[1].args
+        self.assertIn("servidor.nome ILIKE %s", count_query)
+        self.assertIn("servidor.nome ILIKE %s", select_query)
+        self.assertNotIn("<->", select_query)
+        self.assertEqual(count_values, ("%ANA%SILVA%",))
+        self.assertEqual(select_values, ("%ANA%SILVA%", 2, 0))
+
+    @patch("app.get_connection")
     def test_empty_search_returns_not_found_envelope(self, mock_get_connection):
         cursor = self.database_cursor(mock_get_connection)
         cursor.fetchall.return_value = []
